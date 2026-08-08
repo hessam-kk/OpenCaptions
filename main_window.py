@@ -302,8 +302,9 @@ class MainWindow(QMainWindow):
 
             # Action button (toggle between download/delete)
             action_btn = QPushButton()
-            action_btn.setFixedHeight(28)
-            action_btn.setStyleSheet("font-size: 11px; padding: 4px 12px; margin-bottom: 4px;")
+            action_btn.setFixedHeight(32)
+            action_btn.setIconSize(QSize(14, 14))
+            action_btn.setStyleSheet("font-size: 12px; padding: 4px 12px; margin: 4px 0 10px 0;")
             action_btn.clicked.connect(lambda checked, n=name: self._on_model_action(n))
             g_layout.addWidget(action_btn, 0, Qt.AlignRight)
 
@@ -482,6 +483,9 @@ class MainWindow(QMainWindow):
             widgets["status"].setStyleSheet(f"color: {t['green'] if is_ready else t['subtext']}; font-size: 11px;")
             widgets["dot"].setStyleSheet(f"background-color: {t['green'] if is_ready else t['muted']}; border-radius: 5px;")
             widgets["disk"].setStyleSheet(f"color: {t['muted']}; font-size: 10px;")
+            widgets["action_btn"].setIcon(
+                self._theme_icon("trash" if is_ready else "download")
+            )
 
         # Theme-aware button icons (SVG)
         self.debug_btn.setIcon(self._theme_icon("bar_chart"))
@@ -568,12 +572,12 @@ class MainWindow(QMainWindow):
                 widgets["disk"].setText(f"{size // (1024*1024)} MB on disk")
             else:
                 widgets["disk"].setText("")
-            # Unified action button: arrow-down to download, trash to delete
+            # Unified action button: arrow-down to download, trash to delete (icons in _apply_theme)
             if is_ready:
-                widgets["action_btn"].setText("\U0001f5d1 Delete")  # 🗑 Delete
+                widgets["action_btn"].setText(" Delete")
                 widgets["action_btn"].setToolTip("Delete model")
             else:
-                widgets["action_btn"].setText("\u2b07 Download")  # ⬇ Download
+                widgets["action_btn"].setText(" Download")
                 widgets["action_btn"].setToolTip("Download model")
             widgets["progress"].setVisible(False)
 
