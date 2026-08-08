@@ -6,8 +6,8 @@ import threading
 from typing import Optional
 
 import numpy as np
-from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QColor, QFont, QDragEnterEvent, QDropEvent, QTextCursor
+from PySide6.QtCore import QSize, QThread, Qt, QTimer, Signal, Slot
+from PySide6.QtGui import QColor, QFont, QDragEnterEvent, QDropEvent, QIcon, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -62,6 +62,8 @@ THEMES = {
         "accent": "#1e66f5", "green": "#40a02b", "border": "#bcc0cc",
     },
 }
+
+ICONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "icons")
 
 
 class WhisperWorker(QThread):
@@ -345,8 +347,9 @@ class MainWindow(QMainWindow):
         self.save_srt_btn.setEnabled(False)
         self.save_srt_btn.clicked.connect(self._save_srt)
         save_bar.addWidget(self.save_srt_btn)
-        self.copy_btn = QPushButton("\U0001f4cb")  # 📋
+        self.copy_btn = QPushButton()
         self.copy_btn.setFixedSize(30, 30)
+        self.copy_btn.setIconSize(QSize(18, 18))
         self.copy_btn.setToolTip("Copy transcript text")
         self.copy_btn.setEnabled(False)
         self.copy_btn.clicked.connect(self._copy_transcript)
@@ -462,6 +465,13 @@ class MainWindow(QMainWindow):
             widgets["status"].setStyleSheet(f"color: {t['green'] if is_ready else t['subtext']}; font-size: 11px;")
             widgets["dot"].setStyleSheet(f"background-color: {t['green'] if is_ready else t['muted']}; border-radius: 5px;")
             widgets["disk"].setStyleSheet(f"color: {t['muted']}; font-size: 10px;")
+
+        # Theme-aware copy icon (SVG)
+        icon_path = os.path.join(ICONS_DIR, "copy_dark.svg" if is_dark else "copy_light.svg")
+        if os.path.exists(icon_path):
+            self.copy_btn.setIcon(QIcon(icon_path))
+        else:
+            self.copy_btn.setText("\U0001f4cb")
 
     def _toggle_timestamps(self):
         self._show_timestamps = self.ts_toggle_btn.isChecked()
