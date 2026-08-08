@@ -188,19 +188,22 @@ class MainWindow(QMainWindow):
 
         self.start_btn = QPushButton("Start")
         self.start_btn.setFixedHeight(32)
+        self.start_btn.setIconSize(QSize(16, 16))
         self.start_btn.setStyleSheet("QPushButton { padding: 6px 20px; font-weight: bold; }")
         self.start_btn.clicked.connect(self._on_start_stop)
         toolbar.addWidget(self.start_btn)
 
-        self.debug_btn = QPushButton("\U0001f4ca")  # 📊
+        self.debug_btn = QPushButton()
         self.debug_btn.setFixedSize(32, 32)
+        self.debug_btn.setIconSize(QSize(18, 18))
         self.debug_btn.setToolTip("Toggle debug console")
         self.debug_btn.setCheckable(True)
         self.debug_btn.clicked.connect(self._toggle_console)
         toolbar.addWidget(self.debug_btn)
 
-        self.theme_btn = QPushButton("\u263e")  # ☾
+        self.theme_btn = QPushButton()
         self.theme_btn.setFixedSize(32, 32)
+        self.theme_btn.setIconSize(QSize(18, 18))
         self.theme_btn.setToolTip("Toggle dark/light theme")
         self.theme_btn.clicked.connect(self._toggle_theme)
         toolbar.addWidget(self.theme_btn)
@@ -355,15 +358,17 @@ class MainWindow(QMainWindow):
         self.copy_btn.clicked.connect(self._copy_transcript)
         save_bar.addWidget(self.copy_btn)
         save_bar.addStretch()
-        self.ts_toggle_btn = QPushButton("\u23f1 Timestamps")  # ⏱
+        self.ts_toggle_btn = QPushButton(" Timestamps")
         self.ts_toggle_btn.setFixedHeight(30)
+        self.ts_toggle_btn.setIconSize(QSize(16, 16))
         self.ts_toggle_btn.setToolTip("Toggle timestamps in transcript")
         self.ts_toggle_btn.setCheckable(True)
         self.ts_toggle_btn.setChecked(True)
         self.ts_toggle_btn.clicked.connect(self._toggle_timestamps)
         save_bar.addWidget(self.ts_toggle_btn)
-        self.clear_btn = QPushButton("Clear")
+        self.clear_btn = QPushButton(" Clear")
         self.clear_btn.setFixedHeight(30)
+        self.clear_btn.setIconSize(QSize(16, 16))
         self.clear_btn.clicked.connect(self._clear_transcript)
         save_bar.addWidget(self.clear_btn)
         layout.addLayout(save_bar)
@@ -422,10 +427,22 @@ class MainWindow(QMainWindow):
         self._theme = "light" if self._theme == "dark" else "dark"
         self._apply_theme()
 
+    def _theme_icon(self, name: str) -> QIcon:
+        """Load a theme-appropriate SVG icon from the icons/ folder."""
+        suffix = "dark" if self._theme == "dark" else "light"
+        path = os.path.join(ICONS_DIR, f"{name}_{suffix}.svg")
+        if os.path.exists(path):
+            return QIcon(path)
+        return QIcon()
+
+    def _set_start_icon(self):
+        self.start_btn.setIcon(
+            self._theme_icon("stop" if self.start_btn.text() == "Stop" else "play")
+        )
+
     def _apply_theme(self):
         t = THEMES[self._theme]
         is_dark = self._theme == "dark"
-        self.theme_btn.setText("\u2600" if is_dark else "\u263e")  # ☀ or ☾
 
         # Window + central widget
         self.setStyleSheet(f"""
@@ -466,12 +483,17 @@ class MainWindow(QMainWindow):
             widgets["dot"].setStyleSheet(f"background-color: {t['green'] if is_ready else t['muted']}; border-radius: 5px;")
             widgets["disk"].setStyleSheet(f"color: {t['muted']}; font-size: 10px;")
 
-        # Theme-aware copy icon (SVG)
-        icon_path = os.path.join(ICONS_DIR, "copy_dark.svg" if is_dark else "copy_light.svg")
-        if os.path.exists(icon_path):
-            self.copy_btn.setIcon(QIcon(icon_path))
-        else:
+        # Theme-aware button icons (SVG)
+        self.debug_btn.setIcon(self._theme_icon("bar_chart"))
+        self.theme_btn.setIcon(self._theme_icon("sun" if is_dark else "moon"))
+        self.ts_toggle_btn.setIcon(self._theme_icon("clock"))
+        self.clear_btn.setIcon(self._theme_icon("trash"))
+        copy_icon = self._theme_icon("copy")
+        if copy_icon.isNull():
             self.copy_btn.setText("\U0001f4cb")
+        else:
+            self.copy_btn.setIcon(copy_icon)
+        self._set_start_icon()
 
     def _toggle_timestamps(self):
         self._show_timestamps = self.ts_toggle_btn.isChecked()
@@ -632,6 +654,7 @@ class MainWindow(QMainWindow):
             return
 
         self.start_btn.setText("Stop")
+        self._set_start_icon()
         self.save_btn.setEnabled(True)
         self.save_srt_btn.setEnabled(True)
         self.copy_btn.setEnabled(True)
@@ -676,6 +699,7 @@ class MainWindow(QMainWindow):
                 self._file_worker.wait(2000)
             self._file_worker = None
         self.start_btn.setText("Start")
+        self._set_start_icon()
         has_content = bool(self._plain_transcript_text().strip())
         self.save_btn.setEnabled(has_content)
         self.save_srt_btn.setEnabled(has_content)
@@ -753,6 +777,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Transcription complete")
         self._file_worker = None
         self.start_btn.setText("Start")
+        self._set_start_icon()
         self.save_btn.setEnabled(bool(self._segments))
         self.save_srt_btn.setEnabled(bool(self._segments))
         self.copy_btn.setEnabled(bool(self._segments))
