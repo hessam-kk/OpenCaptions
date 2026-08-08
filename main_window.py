@@ -9,6 +9,7 @@ import numpy as np
 from PySide6.QtCore import QThread, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QFont, QDragEnterEvent, QDropEvent, QTextCursor
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QComboBox,
     QFileDialog,
@@ -344,6 +345,12 @@ class MainWindow(QMainWindow):
         self.save_srt_btn.setEnabled(False)
         self.save_srt_btn.clicked.connect(self._save_srt)
         save_bar.addWidget(self.save_srt_btn)
+        self.copy_btn = QPushButton("\U0001f4cb")  # 📋
+        self.copy_btn.setFixedSize(30, 30)
+        self.copy_btn.setToolTip("Copy transcript text")
+        self.copy_btn.setEnabled(False)
+        self.copy_btn.clicked.connect(self._copy_transcript)
+        save_bar.addWidget(self.copy_btn)
         save_bar.addStretch()
         self.ts_toggle_btn = QPushButton("\u23f1 Timestamps")  # ⏱
         self.ts_toggle_btn.setFixedHeight(30)
@@ -479,6 +486,7 @@ class MainWindow(QMainWindow):
         self._segments = []
         self.save_btn.setEnabled(False)
         self.save_srt_btn.setEnabled(False)
+        self.copy_btn.setEnabled(False)
 
     # ── Radio button handler ────────────────────────────────────────────
     @Slot(int, bool)
@@ -616,6 +624,7 @@ class MainWindow(QMainWindow):
         self.start_btn.setText("Stop")
         self.save_btn.setEnabled(True)
         self.save_srt_btn.setEnabled(True)
+        self.copy_btn.setEnabled(True)
         self._segments = []
         self.transcript.clear()
 
@@ -657,9 +666,10 @@ class MainWindow(QMainWindow):
                 self._file_worker.wait(2000)
             self._file_worker = None
         self.start_btn.setText("Start")
-        has_content = bool(self._segments)
+        has_content = bool(self._plain_transcript_text().strip())
         self.save_btn.setEnabled(has_content)
         self.save_srt_btn.setEnabled(has_content)
+        self.copy_btn.setEnabled(has_content)
         self.trans_progress.setVisible(False)
         self.trans_progress_label.setText("")
         self.statusBar().showMessage("Idle")
@@ -735,6 +745,7 @@ class MainWindow(QMainWindow):
         self.start_btn.setText("Start")
         self.save_btn.setEnabled(bool(self._segments))
         self.save_srt_btn.setEnabled(bool(self._segments))
+        self.copy_btn.setEnabled(bool(self._segments))
         self.trans_progress.setVisible(False)
         self.trans_progress_label.setText("")
 
@@ -838,6 +849,13 @@ class MainWindow(QMainWindow):
         if self._segments:
             return "\n".join(text for _, _, text in self._segments)
         return self.transcript.toPlainText()
+
+    def _copy_transcript(self):
+        text = self._plain_transcript_text()
+        if not text.strip():
+            return
+        QApplication.clipboard().setText(text)
+        self.statusBar().showMessage("Transcript copied to clipboard")
 
     def _save_transcript(self):
         text = self._plain_transcript_text()
