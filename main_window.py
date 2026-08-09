@@ -266,8 +266,8 @@ class MainWindow(QMainWindow):
         for i, (name, size_str) in enumerate(MODELS.items()):
             group = QGroupBox()
             g_layout = QVBoxLayout(group)
-            g_layout.setContentsMargins(8, 6, 8, 6)
-            g_layout.setSpacing(4)
+            g_layout.setContentsMargins(8, 4, 8, 12)
+            g_layout.setSpacing(2)
 
             # Top row: radio + name + status dot
             top_row = QHBoxLayout()
@@ -291,20 +291,22 @@ class MainWindow(QMainWindow):
 
             g_layout.addLayout(top_row)
 
-            # Status text + disk size
+            # Status + disk size on one compact row
+            info_row = QHBoxLayout()
             status_label = QLabel(f"Not downloaded")
             status_label.setStyleSheet("color: #a6adc8; font-size: 11px;")
-            g_layout.addWidget(status_label)
-
+            info_row.addWidget(status_label)
+            info_row.addStretch()
             disk_label = QLabel("")
             disk_label.setStyleSheet("color: #6c7086; font-size: 10px;")
-            g_layout.addWidget(disk_label)
+            info_row.addWidget(disk_label)
+            g_layout.addLayout(info_row)
 
             # Action button (toggle between download/delete)
             action_btn = QPushButton()
-            action_btn.setFixedHeight(40)
-            action_btn.setIconSize(QSize(16, 16))
-            action_btn.setStyleSheet("font-size: 12px; padding: 4px 12px; margin: 4px 0 10px 0;")
+            action_btn.setFixedHeight(32)
+            action_btn.setIconSize(QSize(14, 14))
+            action_btn.setStyleSheet("font-size: 12px; padding: 4px 12px;")
             action_btn.clicked.connect(lambda checked, n=name: self._on_model_action(n))
             g_layout.addWidget(action_btn, 0, Qt.AlignRight)
 
