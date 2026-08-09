@@ -266,7 +266,7 @@ class MainWindow(QMainWindow):
         for i, (name, size_str) in enumerate(MODELS.items()):
             group = QGroupBox()
             g_layout = QVBoxLayout(group)
-            g_layout.setContentsMargins(8, 6, 8, 12)
+            g_layout.setContentsMargins(8, 6, 8, 6)
             g_layout.setSpacing(4)
 
             # Top row: radio + name + status dot
@@ -302,9 +302,9 @@ class MainWindow(QMainWindow):
 
             # Action button (toggle between download/delete)
             action_btn = QPushButton()
-            action_btn.setFixedHeight(36)
+            action_btn.setFixedHeight(40)
             action_btn.setIconSize(QSize(16, 16))
-            action_btn.setStyleSheet("font-size: 12px; padding: 0 14px; margin: 4px 0 10px 0;")
+            action_btn.setStyleSheet("font-size: 12px; padding: 4px 12px; margin: 4px 0 10px 0;")
             action_btn.clicked.connect(lambda checked, n=name: self._on_model_action(n))
             g_layout.addWidget(action_btn, 0, Qt.AlignRight)
 
