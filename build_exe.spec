@@ -4,7 +4,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('icon.ico', '.'), ('icons', 'icons')],
+    datas=[('icon.ico', '.'), ('icons', 'icons'), ('native/tinyasr.dll', 'native')],
     hiddenimports=[
         'faster_whisper',
         'pyaudiowpatch',
