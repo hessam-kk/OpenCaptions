@@ -11,7 +11,7 @@ A Python desktop app for audio transcription on Windows, using OpenAI's Whisper 
 - **Live system audio transcription** — capture and transcribe whatever is playing through your speakers (YouTube, Spotify, Telegram calls, etc.) via WASAPI loopback
 - **Microphone transcription** — transcribe live microphone input
 - **Local-agreement streaming** — committed text appears only after 2 consecutive inference passes agree, keeping the transcript stable
-- **Model manager** — download, view status, and delete Whisper models (tiny.en, base.en, small.en, medium.en) with radio button selection
+- **Model manager** — download, view status, and delete Whisper models (tiny.en, base.en, small.en, medium.en) and all 38 TinyASR language packs (75 languages, each ~30–40 MB, downloaded individually) with radio button selection and a per-pack language picker
 - **Dark/Light theme** — toggle between dark and light themes
 - **Timestamp toggle** — show or hide timestamps in the transcript view (export always includes them)
 - **SRT export** — save transcriptions as SRT subtitle files with timestamps
@@ -59,13 +59,14 @@ python main.py
 | `main.py` | Entry point |
 | `main_window.py` | PySide6 GUI (dark/light themes, drag-and-drop, model panel) |
 | `model_manager.py` | Model download/delete/status with global HuggingFace cache support |
-| `transcriber.py` | faster-whisper wrapper (file + raw buffer modes) |
+| `transcriber.py` | faster-whisper wrapper + TinyASR native engine (`native/tinyasr.dll` via ctypes; Rust engine from dkaraush/tinyasr, Windows build following sshnevis/TinyAsr-fa-Windows) |
 | `audio_capture.py` | WASAPI loopback and microphone capture via pyaudiowpatch |
 | `streaming.py` | Local-agreement algorithm (pure Python, no Qt, testable independently) |
 
 ## Notes
 
 - Models are stored in `%LOCALAPPDATA%\OpenCaptionsApp\models` and detected from global HuggingFace cache
+- TinyASR packs are stored under `models\tinyasr\<pack>\` (gunzipped `.tzf`); the shared Silero VAD sits in `models\tinyasr\silero_vad.onnx` and is fetched with the first pack. TinyASR recognizes exactly one language per session — pick it in the Language dropdown
 - Live mode transcribes a rolling 1-second window (~0.5s cadence) from a thread-safe ring buffer, with local agreement merging overlapping passes
 - Local-agreement requires 2 consecutive matching passes before text is committed
 - Loopback capture needs a WASAPI-compatible audio output device
