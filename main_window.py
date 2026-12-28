@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QRadioButton,
+    QScrollArea,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
@@ -34,15 +35,17 @@ from PySide6.QtWidgets import QHeaderView
 from audio_capture import AudioCapture, AudioRingBuffer, list_loopback_devices, list_microphones
 from metrics import Metrics
 from model_manager import (
-    MODELS,
     MODELS_DIR,
     DownloadWorker,
     DeleteWorker,
     get_size,
     get_status,
+    is_tinyasr,
+    model_catalog,
+    tinyasr_languages,
 )
 from streaming import OnlineASRProcessor
-from transcriber import FileTranscribeWorker, Transcriber
+from transcriber import FileTranscribeWorker, TinyASRTranscriber, Transcriber
 
 try:
     import psutil
@@ -147,7 +150,7 @@ class MainWindow(QMainWindow):
         self._status_timer.timeout.connect(self._update_status_metrics)
         self._status_timer.start(1000)
         self._selected_file: Optional[str] = None
-        self._selected_model: str = list(MODELS.keys())[0]
+        self._selected_model: str = model_catalog()[0][0]
         self._theme: str = "dark"
         self._segments: list = []  # [(start, end, text), ...] for SRT export
         self._show_timestamps: bool = True
@@ -258,12 +261,43 @@ class MainWindow(QMainWindow):
         header.setStyleSheet("font-weight: bold; font-size: 13px; color: #cdd6f4;")
         model_layout.addWidget(header)
 
+        # Language picker (TinyASR packs cover several languages; Whisper .en is en-only)
+        lang_row = QHBoxLayout()
+        lang_row.addWidget(QLabel("Language:"))
+        self.language_combo = QComboBox()
+        lang_row.addWidget(self.language_combo, 1)
+        model_layout.addLayout(lang_row)
+
+        # Scrollable list: 4 Whisper models + 38 TinyASR packs
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setFrameShape(QScrollArea.NoFrame)
+        list_widget = QWidget()
+        list_layout = QVBoxLayout(list_widget)
+        list_layout.setContentsMargins(0, 0, 4, 0)
+        list_layout.setSpacing(4)
+        scroll.setWidget(list_widget)
+        model_layout.addWidget(scroll, 1)
+
         # Radio button group for model selection
         self._model_group = QButtonGroup(self)
         self._model_group.setExclusive(True)
+        self._model_group.idToggled.connect(self._on_model_radio_changed)
         self.model_widgets = {}
 
-        for i, (name, size_str) in enumerate(MODELS.items()):
+        section_titles = {
+            "whisper": "faster-whisper",
+            "tinyasr": "TinyASR (each pack downloads separately)",
+        }
+        prev_engine = None
+        for i, (name, display, size_str, engine) in enumerate(model_catalog()):
+            if engine != prev_engine:
+                section = QLabel(section_titles[engine])
+                section.setStyleSheet("font-weight: bold; font-size: 11px; color: #a6adc8;")
+                list_layout.addWidget(section)
+                prev_engine = engine
+
             group = QGroupBox()
             g_layout = QVBoxLayout(group)
             g_layout.setContentsMargins(8, 4, 8, 12)
@@ -271,13 +305,11 @@ class MainWindow(QMainWindow):
 
             # Top row: radio + name + status dot
             top_row = QHBoxLayout()
-            radio = QRadioButton(f"{name}")
+            radio = QRadioButton(f"{display}")
             radio.setChecked(i == 0)
-            radio.setStyleSheet("font-weight: bold; font-size: 12px;")
+            radio.setStyleSheet("font-weight: bold; font-size: 11px;")
             self._model_group.addButton(radio, i)
             top_row.addWidget(radio)
-
-            self._model_group.idToggled.connect(self._on_model_radio_changed)
 
             status_dot = QLabel()
             status_dot.setFixedSize(10, 10)
@@ -328,13 +360,14 @@ class MainWindow(QMainWindow):
                 "action_btn": action_btn,
                 "progress": progress,
             }
-            model_layout.addWidget(group)
+            list_layout.addWidget(group)
 
             # Store first model as selected
             if i == 0:
                 self._selected_model = name
 
-        model_layout.addStretch()
+        list_layout.addStretch()
+        self._populate_languages(self._selected_model)
         splitter.addWidget(model_panel)
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 0)
@@ -533,7 +566,22 @@ class MainWindow(QMainWindow):
             for name, widgets in self.model_widgets.items():
                 if widgets["radio"].isChecked():
                     self._selected_model = name
+                    self._populate_languages(name)
                     break
+
+    def _populate_languages(self, model_name: str):
+        """Fill the language combo from the selected model's languages."""
+        self.language_combo.clear()
+        if is_tinyasr(model_name):
+            for code in tinyasr_languages(model_name):
+                self.language_combo.addItem(code, code)
+            self.language_combo.setEnabled(True)
+        else:
+            self.language_combo.addItem("en", "en")
+            self.language_combo.setEnabled(False)
+
+    def _selected_language(self) -> str:
+        return self.language_combo.currentData() or "en"
 
     # ── Device listing ──────────────────────────────────────────────────
     def _populate_devices(self):
@@ -653,7 +701,12 @@ class MainWindow(QMainWindow):
 
         self.statusBar().showMessage("Loading model...")
         try:
-            self._transcriber = Transcriber(model_name, MODELS_DIR)
+            if is_tinyasr(model_name):
+                self._transcriber = TinyASRTranscriber(
+                    model_name, MODELS_DIR, self._selected_language()
+                )
+            else:
+                self._transcriber = Transcriber(model_name, MODELS_DIR)
         except Exception as e:
             QMessageBox.critical(self, "Error", f"Failed to load model:\n{e}")
             self.statusBar().showMessage("Idle")
@@ -698,6 +751,13 @@ class MainWindow(QMainWindow):
                 self._live_worker.wait(5000)
             self._live_worker = None
         self._ring = None
+        # Free the native TinyASR model handle (no-op for Whisper)
+        if self._transcriber is not None:
+            try:
+                self._transcriber.close()
+            except Exception:
+                pass
+            self._transcriber = None
         # Stop file worker
         if self._file_worker:
             if self._file_worker.isRunning():
@@ -754,7 +814,9 @@ class MainWindow(QMainWindow):
         self.trans_progress.setValue(0)
         self.trans_progress.setVisible(True)
         self.trans_progress_label.setText("Transcribing...")
-        self._file_worker = FileTranscribeWorker(self._transcriber, path)
+        self._file_worker = FileTranscribeWorker(
+            self._transcriber, path, language=self._selected_language()
+        )
         self._file_worker.segment.connect(self._on_file_segment)
         self._file_worker.progress.connect(self._on_file_progress)
         self._file_worker.finished.connect(self._on_file_done)
